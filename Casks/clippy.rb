@@ -1,6 +1,6 @@
 cask "clippy" do
-  version "0.1.0"
-  sha256 "40ff31688a0ec2bf93b6ec526711474d44081e394b7c1095f9e7299d9c04bd48"
+  version "0.1.1"
+  sha256 "7a4cefa1f8a5d86b9e4bcde6a4a991a4aa0937c926d8525970afda9c6a226b71"
 
   url "https://github.com/DuroCodes/clippy/archive/refs/tags/v#{version}.tar.gz"
   name "Clippy"
@@ -26,61 +26,8 @@ cask "clippy" do
     mkdir_p "Clippy.app/Contents/MacOS"
     mkdir_p "Clippy.app/Contents/Resources"
     copy "clippy-#{version}/target/release/clippy", "Clippy.app/Contents/MacOS/clippy"
-
-    run "/usr/bin/xcrun",
-        args:         [
-          "actool", "clippy-#{version}/assets/AppIcon.icon",
-          "--compile", "Clippy.app/Contents/Resources",
-          "--output-format", "human-readable-text",
-          "--output-partial-info-plist", "clippy-#{version}/AppIcon.plist",
-          "--app-icon", "AppIcon",
-          "--include-all-app-icons",
-          "--enable-on-demand-resources", "NO",
-          "--development-region", "en",
-          "--target-device", "mac",
-          "--minimum-deployment-target", "26.0",
-          "--platform", "macosx"
-        ],
-        chdir:        ".",
-        must_succeed: false,
-        print_stderr: false
-
-    unless_path_exists "Clippy.app/Contents/Resources/AppIcon.icns" do
-      mkdir_p "clippy-#{version}/AppIcon.iconset"
-
-      run "/usr/bin/sips",
-          args:         ["-z", "16", "16", "clippy-#{version}/assets/icon.png", "--out",
-                         "clippy-#{version}/AppIcon.iconset/icon_16x16.png"],
-          chdir:        ".",
-          print_stderr: false
-      run "/usr/bin/sips",
-          args:         ["-z", "32", "32", "clippy-#{version}/assets/icon.png", "--out",
-                         "clippy-#{version}/AppIcon.iconset/icon_16x16@2x.png"],
-          chdir:        ".",
-          print_stderr: false
-      run "/usr/bin/sips",
-          args:         ["-z", "32", "32", "clippy-#{version}/assets/icon.png", "--out",
-                         "clippy-#{version}/AppIcon.iconset/icon_32x32.png"],
-          chdir:        ".",
-          print_stderr: false
-      run "/usr/bin/sips",
-          args:         ["-z", "64", "64", "clippy-#{version}/assets/icon.png", "--out",
-                         "clippy-#{version}/AppIcon.iconset/icon_32x32@2x.png"],
-          chdir:        ".",
-          print_stderr: false
-      run "/usr/bin/sips",
-          args:         ["-z", "128", "128", "clippy-#{version}/assets/icon.png", "--out",
-                         "clippy-#{version}/AppIcon.iconset/icon_128x128.png"],
-          chdir:        ".",
-          print_stderr: false
-
-      copy "clippy-#{version}/assets/icon.png", "clippy-#{version}/AppIcon.iconset/icon_128x128@2x.png"
-      copy "clippy-#{version}/assets/icon.png", "clippy-#{version}/AppIcon.iconset/icon_256x256.png"
-
-      run "/usr/bin/iconutil",
-          args:  ["-c", "icns", "clippy-#{version}/AppIcon.iconset", "-o", "Clippy.app/Contents/Resources/AppIcon.icns"],
-          chdir: "."
-    end
+    copy "clippy-#{version}/assets/AppIcon.icns", "Clippy.app/Contents/Resources/AppIcon.icns"
+    copy "clippy-#{version}/assets/Assets.car", "Clippy.app/Contents/Resources/Assets.car"
 
     write_file "Clippy.app/Contents/Info.plist", <<~XML
       <?xml version="1.0" encoding="UTF-8"?>
@@ -108,6 +55,8 @@ cask "clippy" do
         <string>clippy</string>
         <key>CFBundleIconFile</key>
         <string>AppIcon</string>
+        <key>CFBundleIconName</key>
+        <string>AppIcon</string>
         <key>CFBundleIdentifier</key>
         <string>com.durocodes.clippy</string>
         <key>CFBundleName</key>
@@ -125,13 +74,6 @@ cask "clippy" do
       </dict>
       </plist>
     XML
-
-    if_path_exists "Clippy.app/Contents/Resources/Assets.car" do
-      inreplace "Clippy.app/Contents/Info.plist",
-                "  <key>CFBundleIconFile</key>\n  <string>AppIcon</string>",
-                "  <key>CFBundleIconFile</key>\n  <string>AppIcon</string>\n  " \
-                "<key>CFBundleIconName</key>\n  <string>AppIcon</string>"
-    end
 
     run "/usr/bin/codesign",
         args:  ["--force", "--deep", "--sign", "-", "Clippy.app"],
