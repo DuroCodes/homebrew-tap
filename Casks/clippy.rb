@@ -13,71 +13,76 @@ cask "clippy" do
   app "Clippy.app"
   binary "#{appdir}/Clippy.app/Contents/MacOS/clippy"
 
-  preflight do
-    src = staged_path/"clippy-#{version}"
+  preflight_steps do
+    run "{{HOMEBREW_PREFIX}}/bin/cargo",
+        args:           ["build", "--release", "--locked"],
+        chdir:          "clippy-#{version}",
+        env:            {
+          "CARGO_HOME" => "{{staged_path}}/.cargo",
+          "PATH"       => "{{HOMEBREW_PREFIX}}/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+        },
+        network_access: true
 
-    system_command "#{HOMEBREW_PREFIX}/bin/cargo",
-                   args:  ["build", "--release", "--locked"],
-                   chdir: src,
-                   env:   { "PATH" => "#{HOMEBREW_PREFIX}/bin:#{ENV.fetch("PATH")}" }
+    mkdir_p "Clippy.app/Contents/MacOS"
+    mkdir_p "Clippy.app/Contents/Resources"
+    copy "clippy-#{version}/target/release/clippy", "Clippy.app/Contents/MacOS/clippy"
 
-    app_bundle = staged_path/"Clippy.app"
-    contents = app_bundle/"Contents"
-    macos = contents/"MacOS"
-    resources = contents/"Resources"
+    run "/usr/bin/xcrun",
+        args:         [
+          "actool", "clippy-#{version}/assets/AppIcon.icon",
+          "--compile", "Clippy.app/Contents/Resources",
+          "--output-format", "human-readable-text",
+          "--output-partial-info-plist", "clippy-#{version}/AppIcon.plist",
+          "--app-icon", "AppIcon",
+          "--include-all-app-icons",
+          "--enable-on-demand-resources", "NO",
+          "--development-region", "en",
+          "--target-device", "mac",
+          "--minimum-deployment-target", "26.0",
+          "--platform", "macosx"
+        ],
+        chdir:        ".",
+        must_succeed: false,
+        print_stderr: false
 
-    macos.mkpath
-    resources.mkpath
-    FileUtils.cp src/"target/release/clippy", macos/"clippy"
+    unless_path_exists "Clippy.app/Contents/Resources/AppIcon.icns" do
+      mkdir_p "clippy-#{version}/AppIcon.iconset"
 
-    actool = system_command "/usr/bin/xcrun",
-                            args:         [
-                              "actool", src/"assets/AppIcon.icon",
-                              "--compile", resources,
-                              "--output-format", "human-readable-text",
-                              "--output-partial-info-plist", src/"AppIcon.plist",
-                              "--app-icon", "AppIcon",
-                              "--include-all-app-icons",
-                              "--enable-on-demand-resources", "NO",
-                              "--development-region", "en",
-                              "--target-device", "mac",
-                              "--minimum-deployment-target", "26.0",
-                              "--platform", "macosx"
-                            ],
-                            must_succeed: false,
-                            print_stderr: false
+      run "/usr/bin/sips",
+          args:         ["-z", "16", "16", "clippy-#{version}/assets/icon.png", "--out",
+                         "clippy-#{version}/AppIcon.iconset/icon_16x16.png"],
+          chdir:        ".",
+          print_stderr: false
+      run "/usr/bin/sips",
+          args:         ["-z", "32", "32", "clippy-#{version}/assets/icon.png", "--out",
+                         "clippy-#{version}/AppIcon.iconset/icon_16x16@2x.png"],
+          chdir:        ".",
+          print_stderr: false
+      run "/usr/bin/sips",
+          args:         ["-z", "32", "32", "clippy-#{version}/assets/icon.png", "--out",
+                         "clippy-#{version}/AppIcon.iconset/icon_32x32.png"],
+          chdir:        ".",
+          print_stderr: false
+      run "/usr/bin/sips",
+          args:         ["-z", "64", "64", "clippy-#{version}/assets/icon.png", "--out",
+                         "clippy-#{version}/AppIcon.iconset/icon_32x32@2x.png"],
+          chdir:        ".",
+          print_stderr: false
+      run "/usr/bin/sips",
+          args:         ["-z", "128", "128", "clippy-#{version}/assets/icon.png", "--out",
+                         "clippy-#{version}/AppIcon.iconset/icon_128x128.png"],
+          chdir:        ".",
+          print_stderr: false
 
-    icon_compiled = actool.success? && (resources/"AppIcon.icns").exist?
-    unless icon_compiled
-      iconset = src/"AppIcon.iconset"
-      iconset.mkpath
+      copy "clippy-#{version}/assets/icon.png", "clippy-#{version}/AppIcon.iconset/icon_128x128@2x.png"
+      copy "clippy-#{version}/assets/icon.png", "clippy-#{version}/AppIcon.iconset/icon_256x256.png"
 
-      [
-        [16, "icon_16x16.png"],
-        [32, "icon_16x16@2x.png"],
-        [32, "icon_32x32.png"],
-        [64, "icon_32x32@2x.png"],
-        [128, "icon_128x128.png"],
-      ].each do |size, name|
-        system_command "/usr/bin/sips",
-                       args:         ["-z", size.to_s, size.to_s, src/"assets/icon.png", "--out", iconset/name],
-                       print_stderr: false
-      end
-
-      FileUtils.cp src/"assets/icon.png", iconset/"icon_128x128@2x.png"
-      FileUtils.cp src/"assets/icon.png", iconset/"icon_256x256.png"
-
-      system_command "/usr/bin/iconutil",
-                     args: ["-c", "icns", iconset, "-o", resources/"AppIcon.icns"]
+      run "/usr/bin/iconutil",
+          args:  ["-c", "icns", "clippy-#{version}/AppIcon.iconset", "-o", "Clippy.app/Contents/Resources/AppIcon.icns"],
+          chdir: "."
     end
 
-    icon_name = if (resources/"Assets.car").exist?
-      "\n  <key>CFBundleIconName</key>\n  <string>AppIcon</string>"
-    else
-      ""
-    end
-
-    (contents/"Info.plist").write <<~XML
+    write_file "Clippy.app/Contents/Info.plist", <<~XML
       <?xml version="1.0" encoding="UTF-8"?>
       <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
       <plist version="1.0">
@@ -102,7 +107,7 @@ cask "clippy" do
         <key>CFBundleExecutable</key>
         <string>clippy</string>
         <key>CFBundleIconFile</key>
-        <string>AppIcon</string>#{icon_name}
+        <string>AppIcon</string>
         <key>CFBundleIdentifier</key>
         <string>com.durocodes.clippy</string>
         <key>CFBundleName</key>
@@ -121,9 +126,17 @@ cask "clippy" do
       </plist>
     XML
 
-    system_command "/usr/bin/codesign",
-                   args: ["--force", "--deep", "--sign", "-", app_bundle]
+    if_path_exists "Clippy.app/Contents/Resources/Assets.car" do
+      inreplace "Clippy.app/Contents/Info.plist",
+                "  <key>CFBundleIconFile</key>\n  <string>AppIcon</string>",
+                "  <key>CFBundleIconFile</key>\n  <string>AppIcon</string>\n  " \
+                "<key>CFBundleIconName</key>\n  <string>AppIcon</string>"
+    end
 
-    FileUtils.rm_r src
+    run "/usr/bin/codesign",
+        args:  ["--force", "--deep", "--sign", "-", "Clippy.app"],
+        chdir: "."
+
+    remove ["clippy-#{version}", ".cargo"], recursive: true
   end
 end
