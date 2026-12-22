@@ -1,6 +1,6 @@
 # homebrew-tap
 
-Homebrew formulas for [Cliq](https://github.com/DuroCodes/cliq) and [Clippy](https://github.com/DuroCodes/clippy), compiled from source on macOS.
+Homebrew tap for [Cliq](https://github.com/DuroCodes/cliq) and [Clippy](https://github.com/DuroCodes/clippy), compiled from source on macOS and installed directly into `/Applications` (with CLI binaries linked into `PATH`).
 
 ## Install
 
@@ -16,18 +16,9 @@ brew tap durocodes/tap
 brew install cliq clippy
 ```
 
-## Formulas
+## Casks
 
-| Formula  | Description                     | Runtime deps |
-| -------- | ------------------------------- | ------------ |
-| `cliq`   | Tiny cross-platform autoclicker | —            |
-| `clippy` | Tiny video crop and trim tool   | `ffmpeg`     |
-
-## App bundles
-
-Each formula also builds a `.app` bundle inside its Cellar prefix. Link them into `/Applications` if you want to launch them outside the terminal:
-
-```sh
-ln -sf "$(brew --prefix cliq)/Cliq.app" /Applications/Cliq.app
-ln -sf "$(brew --prefix clippy)/Clippy.app" /Applications/Clippy.app
-```
+| Cask | Description | Dependencies |
+| --- | --- | --- |
+| `cliq` | Tiny cross-platform autoclicker | `rust` |
+| `clippy` | Tiny video crop and trim tool | `ffmpeg`, `rust` |
