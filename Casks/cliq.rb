@@ -66,4 +66,10 @@ cask "cliq" do
 
     remove ["cliq-#{version}", ".cargo"], recursive: true
   end
+
+  postflight_steps do
+    run "/usr/bin/tccutil",
+        args:         ["reset", "Accessibility", "com.durocodes.cliq"],
+        must_succeed: false
+  end
 end
